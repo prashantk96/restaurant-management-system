@@ -3,7 +3,7 @@ import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/11.10.
 import {getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,deleteUser} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {ready,auth,db,node} from './shared.js';
 import {signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
-import {doc,getDoc,setDoc,deleteDoc,collection,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {doc,getDoc,setDoc,deleteDoc,collection,onSnapshot,writeBatch} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 const $=id=>document.getElementById(id),status=t=>$('status').textContent=t;let stops=[];
 const fill=(f,d)=>{for(const [k,v] of Object.entries(d)){const el=f.elements.namedItem(k);if(el){if(el.type==='checkbox')el.checked=v;else el.value=v??''}}f.scrollIntoView()};
 const bind=(id,fn)=>{$(id).onsubmit=async e=>{e.preventDefault();try{await fn(e.target,e.submitter);if(id!=='login')status('Saved successfully')}catch(err){status(err.code||err.message)}}};
@@ -14,13 +14,13 @@ for(const kind of ['restaurants','branches'])stops.push(onSnapshot(collection(db
 }catch(e){status(e.code||e.message);$('login').hidden=false}});
 bind('restaurant',async f=>{const logo=f.logo.value;if(logo&&!logo.startsWith('https://'))throw Error('HTTPS logo required');await setDoc(doc(db,'restaurants',f.elements.namedItem('id').value),{name:f.elements.namedItem('name').value.trim(),logo,enabled:f.enabled.checked})});
 bind('branch',async f=>{const ref=doc(db,'branches',f.elements.namedItem('id').value),old=await getDoc(ref);if(old.exists()&&old.data().restaurantId&&old.data().restaurantId!==f.restaurantId.value)throw Error('Cannot move existing branch to another restaurant');await setDoc(ref,{name:f.elements.namedItem('name').value.trim(),restaurantId:f.restaurantId.value,enabled:f.enabled.checked},{merge:true})});
-bind('member',async(f,b)=>{const ref=doc(db,'branches',f.branchId.value,'members',f.uid.value.trim());if(b.value==='revoke')await deleteDoc(ref);else await setDoc(ref,{role:'admin'})});
+bind('member',async(f,b)=>{const ref=doc(db,'branches',f.branchId.value,'members',f.uid.value.trim());const uid=f.uid.value.trim(),bid=f.branchId.value,index=doc(db,'staffBranches',uid,'assignments',bid),batch=writeBatch(db);if(b.value==='revoke'){batch.delete(ref);batch.delete(index)}else{batch.set(ref,{role:'admin'});batch.set(index,{role:'admin'})}await batch.commit()});
 }
 $('createAccount').onsubmit=async e=>{
  e.preventDefault();const f=e.target.elements,b=f.branchId.value,email=f.email.value.trim(),password=f.password.value,button=e.submitter,out=$('accountResult'),link=$('accountLink');button.disabled=true;link.hidden=true;out.textContent='Creating account…';let app,secondary,newUser,assigned=false;
  try{const u=auth.currentUser;if(!u||u.isAnonymous||(await getDoc(doc(db,'platformAdmins',u.uid))).data()?.role!=='super')throw Error('Super Admin required');if(email.toLowerCase()===u.email?.toLowerCase())throw Error('Use a separate restaurant email');if(!(await getDoc(doc(db,'branches',b))).exists())throw Error('Branch not found');
  app=initializeApp(config,'restaurant-account-'+crypto.randomUUID());secondary=getAuth(app);await setPersistence(secondary,inMemoryPersistence);newUser=(await createUserWithEmailAndPassword(secondary,email,password)).user;
- await setDoc(doc(db,'branches',b,'members',newUser.uid),{role:'admin'});assigned=true;out.textContent='Created '+email+' · UID: '+newUser.uid;link.href='admin.html?branch='+encodeURIComponent(b);link.hidden=false;f.password.value='';f.email.value='';
+ const batch=writeBatch(db);batch.set(doc(db,'branches',b,'members',newUser.uid),{role:'admin'});batch.set(doc(db,'staffBranches',newUser.uid,'assignments',b),{role:'admin'});await batch.commit();assigned=true;out.textContent='Created '+email+' · UID: '+newUser.uid;link.href='admin.html?branch='+encodeURIComponent(b);link.hidden=false;f.password.value='';f.email.value='';
  }catch(err){let msg=err.code||err.message;if(newUser&&!assigned){try{const m=await getDoc(doc(db,'branches',b,'members',newUser.uid));if(!m.exists())await deleteUser(newUser);else msg+=' — membership exists; verify before retrying';}catch{msg+=' — account may exist; verify UID '+newUser.uid+' in Firebase before retrying'}}out.textContent=msg;}
  finally{if(secondary)await signOut(secondary).catch(()=>{});if(app)await deleteApp(app).catch(()=>{});button.disabled=false;}
 };
