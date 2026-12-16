@@ -24,5 +24,17 @@ service cloud.firestore {
  allow update: if (superAdmin() || (active(b) && admin(b))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','items','subtotal','total']) && ((resource.data.status=='pending' && request.resource.data.status in ['preparing','cancelled']) || (resource.data.status=='preparing' && request.resource.data.status=='ready') || (resource.data.status=='ready' && request.resource.data.status=='served'));
  }
 
+ match /branches/{b}/settings/billing {
+ allow get: if active(b) && admin(b);
+ allow create, update: if active(b) && admin(b) && request.resource.data.keys().hasOnly(['business','address','gstin','rate']) && request.resource.data.business is string && request.resource.data.address is string && request.resource.data.gstin is string && request.resource.data.rate is number && request.resource.data.rate>=0 && request.resource.data.rate<=28;
+ }
+ match /branches/{b}/bills/{o} {
+ allow read: if active(b) && admin(b);
+ allow create: if active(b) && admin(b) && request.resource.data.keys().hasOnly(['orderId','items','subtotal','tax','total','rate','business','address','gstin','method','paidAt']) && request.resource.data.orderId==o && request.resource.data.method in ['cash','upi','card'] && request.resource.data.paidAt==request.time && get(/databases/$(database)/documents/branches/$(b)/orders/$(o)).data.status=='served' && request.resource.data.items==get(/databases/$(database)/documents/branches/$(b)/orders/$(o)).data.items && request.resource.data.subtotal==get(/databases/$(database)/documents/branches/$(b)/orders/$(o)).data.subtotal && request.resource.data.tax is number && request.resource.data.tax>=0 && request.resource.data.total is number && request.resource.data.total>=request.resource.data.subtotal && getAfter(/databases/$(database)/documents/branches/$(b)/orders/$(o)).data.paymentStatus=='paid';
+ }
+ match /branches/{b}/orders/{o} {
+ allow update: if active(b) && admin(b) && resource.data.status=='served' && resource.data.get('paymentStatus','unpaid')!='paid' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus']) && request.resource.data.paymentStatus=='paid' && !exists(/databases/$(database)/documents/branches/$(b)/bills/$(o)) && existsAfter(/databases/$(database)/documents/branches/$(b)/bills/$(o));
+ }
+
  }
 }
