@@ -1,12 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
- function superAdmin() { return request.auth != null && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.role == 'super'; }
+ function superAdmin() { return request.auth != null && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)) && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.role == 'super'; }
  function active(b) { let path = /databases/$(database)/documents/branches/$(b); return exists(path) && get(path).data.get('enabled',true) == true && (!('restaurantId' in get(path).data) || get(/databases/$(database)/documents/restaurants/$(get(path).data.restaurantId)).data.enabled == true); }
+ match /staffBranches/{uid}/assignments/{b} {
+ allow read: if superAdmin() || (request.auth != null && request.auth.uid==uid);
+ allow create, update: if superAdmin() && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role=='admin' && getAfter(/databases/$(database)/documents/branches/$(b)/members/$(uid)).data.role=='admin';
+ allow delete: if superAdmin();
+ }
  match /platformAdmins/{uid} { allow get: if request.auth != null && request.auth.uid == uid; }
  match /restaurants/{id} { allow read: if superAdmin() || resource.data.enabled == true; allow create, update: if superAdmin() && request.resource.data.name is string && request.resource.data.logo is string && request.resource.data.enabled is bool; }
  match /branches/{b} { allow read: if superAdmin() || active(b); allow create, update: if superAdmin() && request.resource.data.name is string && request.resource.data.restaurantId is string && request.resource.data.enabled is bool && exists(/databases/$(database)/documents/restaurants/$(request.resource.data.restaurantId)) && (!exists(/databases/$(database)/documents/branches/$(b)) || !('restaurantId' in resource.data) || resource.data.restaurantId == request.resource.data.restaurantId); }
- function admin(b) { return request.auth != null && get(/databases/$(database)/documents/branches/$(b)/members/$(request.auth.uid)).data.role == 'admin'; }
+ function admin(b) { return request.auth != null && exists(/databases/$(database)/documents/branches/$(b)/members/$(request.auth.uid)) && get(/databases/$(database)/documents/branches/$(b)/members/$(request.auth.uid)).data.role == 'admin'; }
  match /branches/{b}/members/{uid} { allow read: if superAdmin() || (request.auth != null && request.auth.uid == uid); allow create, update: if superAdmin() && request.resource.data.keys().hasOnly(['role']) && request.resource.data.role == 'admin'; allow delete: if superAdmin(); }
  match /branches/{b}/dishes/{id} {
  allow read: if active(b) || superAdmin();
