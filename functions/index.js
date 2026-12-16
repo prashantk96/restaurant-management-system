@@ -13,7 +13,7 @@ exports.deleteRestaurant=onCall({region:'asia-south1',timeoutSeconds:540},async 
  if(typeof id!=='string'||!/^[a-zA-Z0-9-]{1,100}$/.test(id))throw new HttpsError('invalid-argument','Invalid restaurant ID');
  stage='restaurant lookup';
  const restaurant=db.doc('restaurants/'+id),snap=await restaurant.get();
- if(!snap.exists())throw new HttpsError('not-found','Restaurant not found');
+ if(!snap.exists)throw new HttpsError('not-found','Restaurant not found');
  if(req.data.confirmName!==snap.data().name)throw new HttpsError('invalid-argument','Restaurant name confirmation mismatch');
  stage='disable restaurant';
  await restaurant.update({enabled:false});
