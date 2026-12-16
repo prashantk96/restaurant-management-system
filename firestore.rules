@@ -12,5 +12,17 @@ service cloud.firestore {
  allow read: if active(b) || superAdmin();
  allow create, update: if (superAdmin() || (active(b) && admin(b))) && request.resource.data.keys().hasOnly(['name','category','price','discount','description','ingredients','photo','veg','available','special']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=150 && request.resource.data.category is string && request.resource.data.price is number && request.resource.data.price>=0 && (request.resource.data.discount==null || (request.resource.data.discount is number && request.resource.data.discount>=0 && request.resource.data.discount<=request.resource.data.price)) && request.resource.data.available is bool && request.resource.data.veg is bool && request.resource.data.special is bool;
  }
+ match /branches/{b}/tables/{t} {
+ allow get: if active(b) || superAdmin();
+ allow list: if superAdmin() || (active(b) && admin(b));
+ allow create, update: if (superAdmin() || (active(b) && admin(b))) && request.resource.data.keys().hasOnly(['label','enabled']) && request.resource.data.label is string && request.resource.data.label.size()>0 && request.resource.data.label.size()<=50 && request.resource.data.enabled is bool;
+ }
+ match /branches/{b}/orders/{o} {
+ allow create: if active(b) && request.auth != null && request.resource.data.keys().hasOnly(['tableId','customerUid','items','status','createdAt']) && request.resource.data.customerUid == request.auth.uid && request.resource.data.status == 'pending' && request.resource.data.createdAt == request.time && request.resource.data.items is list && request.resource.data.items.size()>0 && request.resource.data.items.size()<=30 && request.resource.data.tableId is string && get(/databases/$(database)/documents/branches/$(b)/tables/$(request.resource.data.tableId)).data.enabled == true;
+ allow get: if superAdmin() || (active(b) && admin(b)) || (request.auth != null && resource.data.customerUid == request.auth.uid);
+ allow list: if superAdmin() || (active(b) && admin(b));
+ allow update: if (superAdmin() || (active(b) && admin(b))) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','items','subtotal','total']) && ((resource.data.status=='pending' && request.resource.data.status in ['preparing','cancelled']) || (resource.data.status=='preparing' && request.resource.data.status=='ready') || (resource.data.status=='ready' && request.resource.data.status=='served'));
+ }
+
  }
 }
