@@ -1,0 +1,5 @@
+# GitHub Pages demo
+In repository Settings > Pages, choose Deploy from a branch, main, /docs, Save.
+The customer menu works with sample data without Firebase. Admin requires Firebase.
+Create a Firebase project, register a web app, copy its public config into docs/firebase-config.js, enable Email/Password authentication and create a staff user. Create Firestore, publish firestore.rules from the repository root, and create branches/demo/members/USER_UID with role (string) admin using the Firebase console. Open admin.html and sign in. Create dishes; they appear on index.html in real time. Use ?branch=BRANCH_ID on both pages for additional branches and create membership documents for each. Do not put service account keys in the repository.
+This is a menu-management demo, not a complete ordering system. Photo URLs are supported, direct uploads and other commercial features are pending. PHP implementation remains separate.
