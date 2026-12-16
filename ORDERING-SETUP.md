@@ -1,0 +1,2 @@
+# Ordering preview
+Enable Anonymous sign-in in Firebase Authentication. Publish updated firestore.rules. Sign in as branch admin, open tables.html?branch=demo, create a table and scan its QR. Open kitchen.html?branch=demo in the staff browser. Orders are untrusted requests until staff confirms prices from Firestore in a transaction. This is a prototype: no payment, GST invoice, durable customer tracking after reload, dedicated kitchen role, or abuse/rate limiting yet. Do not use for commercial production until server-side validation and abuse protection are added.
