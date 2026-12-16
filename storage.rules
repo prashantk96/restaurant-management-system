@@ -1,0 +1,10 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+ function superAdmin(){return request.auth != null && firestore.exists(/databases/(default)/documents/platformAdmins/$(request.auth.uid)) && firestore.get(/databases/(default)/documents/platformAdmins/$(request.auth.uid)).data.role=='super';}
+ function branchAdmin(b){return request.auth != null && firestore.exists(/databases/(default)/documents/branches/$(b)/members/$(request.auth.uid)) && firestore.get(/databases/(default)/documents/branches/$(b)/members/$(request.auth.uid)).data.role=='admin';}
+ function image(){return request.resource.size<=2*1024*1024 && request.resource.contentType=='image/webp';}
+ match /restaurants/{r}/logos/{file}{allow get: if true;allow create: if superAdmin() && image();}
+ match /branches/{b}/photos/{file}{allow get: if true;allow create: if (superAdmin() || branchAdmin(b)) && image();}
+ }
+}
