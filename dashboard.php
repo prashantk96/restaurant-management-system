@@ -1,0 +1,15 @@
+<?php
+require 'bootstrap.php';$u=require_role(['super','admin','kitchen']);
+if($_SERVER['REQUEST_METHOD']==='POST'){check_csrf();if($u['role']!=='super'){http_response_code(403);exit;}
+$a=$_POST['action']??'';
+if($a==='restaurant'){query('INSERT INTO restaurants(name) VALUES(?)',[trim($_POST['name'])]);}
+if($a==='branch'){query('INSERT INTO branches(restaurant_id,name) VALUES(?,?)',[(int)$_POST['restaurant_id'],trim($_POST['name'])]);}
+if($a==='user'){if(!in_array($_POST['role'],['admin','kitchen'],true)||strlen($_POST['password'])<12||!filter_var($_POST['email'],FILTER_VALIDATE_EMAIL)){exit('Invalid account');}query('INSERT INTO users(email,password_hash,role,restaurant_id) VALUES(?,?,?,?)',[$_POST['email'],password_hash($_POST['password'],PASSWORD_DEFAULT),$_POST['role'],(int)$_POST['restaurant_id']]);}
+header('Location: dashboard.php');exit;}
+$restaurants=query("SELECT * FROM restaurants WHERE ?='super' OR id=?",[$u['role'],$u['restaurant_id']])->fetchAll();
+$branches=query("SELECT b.*,r.name restaurant FROM branches b JOIN restaurants r ON r.id=b.restaurant_id WHERE ?='super' OR r.id=?",[$u['role'],$u['restaurant_id']])->fetchAll();
+?><!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><main><h1>Management dashboard</h1><p><?=e($u['email'])?> · <?=e($u['role'])?></p><form action="logout.php" method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><button>Logout</button></form>
+<?php if($u['role']==='super'):?><div class="grid"><form method="post"><h2>New restaurant</h2><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="restaurant"><label>Name<input name="name" required maxlength="150"></label><button>Create</button></form>
+<form method="post"><h2>New branch</h2><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="branch"><label>Restaurant<select name="restaurant_id"><?php foreach($restaurants as $r):?><option value="<?=$r['id']?>"><?=e($r['name'])?></option><?php endforeach?></select></label><label>Branch name<input name="name" required></label><button>Create</button></form>
+<form method="post"><h2>Staff account</h2><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="user"><label>Restaurant<select name="restaurant_id"><?php foreach($restaurants as $r):?><option value="<?=$r['id']?>"><?=e($r['name'])?></option><?php endforeach?></select></label><label>Role<select name="role"><option>admin</option><option>kitchen</option></select></label><label>Email<input type="email" name="email" required></label><label>Password<input type="password" name="password" minlength="12" required></label><button>Create account</button></form></div><?php endif?>
+<h2>Branches</h2><?php foreach($branches as $b):?><article><?=e($b['restaurant'])?> — <?=e($b['name'])?></article><?php endforeach?></main></html>
