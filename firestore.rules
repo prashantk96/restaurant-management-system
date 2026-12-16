@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+ function admin(b) { return request.auth != null && get(/databases/$(database)/documents/branches/$(b)/members/$(request.auth.uid)).data.role == 'admin'; }
+ match /branches/{b}/members/{uid} { allow read: if request.auth != null && request.auth.uid == uid; }
+ match /branches/{b}/dishes/{id} {
+ allow read: if true;
+ allow create, update: if admin(b) && request.resource.data.keys().hasOnly(['name','category','price','discount','description','ingredients','photo','veg','available','special']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=150 && request.resource.data.category is string && request.resource.data.price is number && request.resource.data.price>=0 && (request.resource.data.discount==null || (request.resource.data.discount is number && request.resource.data.discount>=0 && request.resource.data.discount<=request.resource.data.price)) && request.resource.data.available is bool && request.resource.data.veg is bool && request.resource.data.special is bool;
+ }
+ }
+}
