@@ -1,0 +1,2 @@
+# Image uploads
+Enable Firebase Storage in project gradpie-23de4 (Blaze billing may be required). Publish storage.rules in Storage > Rules, granting Firestore cross-service rules access when prompted. Do not paste into Firestore Rules. Existing URL fields remain supported. Images are public menu assets; never upload private files. JPEG/PNG/WebP up to 15 MB input; browser compresses to WebP, max 1200px food or 512px logo, max 2 MB output. Old or orphaned uploads are not automatically deleted. Test with separate branch accounts and unauthorized users before production.
